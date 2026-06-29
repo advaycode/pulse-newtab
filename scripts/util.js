@@ -18,7 +18,7 @@ export function h(tag, props = {}, children = []) {
     else node.setAttribute(key, val);
   }
   for (const child of [].concat(children)) {
-    if (child == null) continue;
+    if (child == null || child === false) continue;
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
   return node;

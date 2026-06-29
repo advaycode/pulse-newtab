@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "pulse — new tab",
+  "version": "1.0.0",
+  "description": "A calm, customizable new-tab page with a living clock, instant search, speed-dial, real weather, and focus streaks.",
+  "icons": {
+    "128": "assets/favicon.svg"
+  },
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  }
+}
