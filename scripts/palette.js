@@ -1,7 +1,7 @@
 // palette.js — a Ctrl/Cmd-K command palette: every action, accent, engine, and
 // saved link in one fuzzy-searchable list. Keyboard-first.
 
-import { $, h, icon, isMac } from "./util.js";
+import { $, h, icon, isMac, syncInert } from "./util.js";
 import { store, ACCENTS, ENGINES } from "./store.js";
 import { openSettings } from "./settings.js";
 import { openLinkEditor } from "./links.js";
@@ -12,6 +12,7 @@ let scrim, panel, input, list;
 let visible = [];
 let selected = 0;
 let open = false;
+let prevFocus = null;
 
 function buildCommands() {
   const s = store.settings;
@@ -98,6 +99,7 @@ function render() {
   visible = [];
 
   if (!matched.length) {
+    input.removeAttribute("aria-activedescendant");
     list.append(h("li", { class: "palette-empty" }, "No matching commands."));
     return;
   }
@@ -117,6 +119,7 @@ function render() {
         {
           class: "palette-item",
           role: "option",
+          id: `palette-opt-${idx}`,
           "aria-selected": "false",
           onMousemove: () => setSelected(idx),
           onClick: () => execute(idx),
@@ -142,6 +145,7 @@ function setSelected(i) {
   selected = (i + visible.length) % visible.length;
   visible.forEach((el, idx) => el.setAttribute("aria-selected", idx === selected ? "true" : "false"));
   visible[selected].scrollIntoView({ block: "nearest" });
+  input?.setAttribute("aria-activedescendant", visible[selected].id);
 }
 
 function execute(i) {
@@ -156,11 +160,12 @@ function execute(i) {
 function openPalette() {
   if (open) return;
   open = true;
+  prevFocus = document.activeElement;
   scrim = h("div", { class: "scrim" });
   panel = h("div", { class: "palette", role: "dialog", "aria-modal": "true", "aria-label": "Command palette" }, [
     h("div", { class: "palette-head" }, [
       icon("magnifying-glass"),
-      (input = h("input", { class: "palette-input", type: "text", placeholder: "Type a command, accent, or link…", spellcheck: "false", "aria-label": "Command", "aria-controls": "palette-list" })),
+      (input = h("input", { class: "palette-input", type: "text", placeholder: "Type a command, accent, or link…", spellcheck: "false", role: "combobox", "aria-expanded": "true", "aria-autocomplete": "list", "aria-label": "Command", "aria-controls": "palette-list" })),
     ]),
     (list = h("ul", { class: "palette-list", id: "palette-list", role: "listbox" })),
     h("div", { class: "palette-foot" }, [
@@ -175,6 +180,7 @@ function openPalette() {
   input.addEventListener("keydown", onKey);
   render();
   input.focus();
+  syncInert();
 }
 
 function closePalette() {
@@ -184,6 +190,10 @@ function closePalette() {
   panel?.remove();
   scrim = panel = input = list = null;
   visible = [];
+  syncInert();
+  // Restore focus before any deferred command (execute) runs.
+  prevFocus?.focus?.();
+  prevFocus = null;
 }
 
 function onKey(e) {

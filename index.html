@@ -26,27 +26,12 @@
   <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;300;400;500&display=swap" />
 
+  <!-- No-flash boot: apply saved theme + accent before first paint.
+       External classic script so it also runs under the MV3 extension CSP. -->
+  <script src="scripts/boot.js"></script>
+
   <link rel="stylesheet" href="styles/tokens.css" />
   <link rel="stylesheet" href="styles/main.css" />
-
-  <!-- No-flash boot: apply saved theme + accent before first paint. -->
-  <script>
-    (function () {
-      try {
-        var root = document.documentElement;
-        var s = JSON.parse(localStorage.getItem("pulse:settings") || "{}");
-        var theme = s.theme || "auto";
-        if (theme === "auto") {
-          theme = window.matchMedia("(prefers-color-scheme: light)").matches
-            ? "light"
-            : "dark";
-        }
-        root.dataset.theme = theme;
-        var av = JSON.parse(localStorage.getItem("pulse:accentVars") || "null");
-        if (av) for (var k in av) root.style.setProperty(k, av[k]);
-      } catch (e) {}
-    })();
-  </script>
 </head>
 
 <body>

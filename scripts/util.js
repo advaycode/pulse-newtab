@@ -108,3 +108,17 @@ export function uid() {
 export function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
+
+/**
+ * Make the main app inert (untabbable, aria-hidden) while any modal overlay is
+ * open, and restore it when the last one closes. Reads the DOM so it self-counts
+ * across stacked overlays — call it at the end of every overlay open/close.
+ */
+export function syncInert() {
+  const app = document.querySelector(".app");
+  if (!app) return;
+  const modalOpen = !!document.querySelector(".palette, .drawer, .dialog");
+  app.inert = modalOpen;
+  if (modalOpen) app.setAttribute("aria-hidden", "true");
+  else app.removeAttribute("aria-hidden");
+}

@@ -2,7 +2,7 @@
 // Supports add / edit / delete, drag-to-reorder, favicons with a letter
 // fallback, and strict URL sanitization (no javascript: / data: payloads).
 
-import { $, h, icon, faviconURL, hostOf, uid } from "./util.js";
+import { $, h, icon, faviconURL, hostOf, uid, syncInert } from "./util.js";
 import { store } from "./store.js";
 import { toast } from "./toast.js";
 
@@ -72,6 +72,16 @@ function tile(link) {
       ),
     ],
   );
+  a.setAttribute("aria-keyshortcuts", "Control+ArrowLeft Control+ArrowRight");
+
+  // Keyboard reorder: a drag alternative for non-pointer users.
+  a.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      moveLink(link.id, e.key === "ArrowRight" ? 1 : -1);
+    }
+  });
 
   a.addEventListener("dragstart", (e) => {
     dragId = link.id;
@@ -157,6 +167,19 @@ function reorderToEnd(fromId) {
   store.setLinks(links);
 }
 
+function moveLink(id, dir) {
+  const links = [...store.links];
+  const i = links.findIndex((l) => l.id === id);
+  if (i < 0) return;
+  const j = i + dir;
+  if (j < 0 || j >= links.length) return;
+  [links[i], links[j]] = [links[j], links[i]];
+  store.setLinks(links); // re-renders the grid, replacing the tiles
+  requestAnimationFrame(() => {
+    grid.querySelector(`.link-tile[data-id="${CSS.escape(id)}"]`)?.focus();
+  });
+}
+
 function render(links) {
   grid.replaceChildren(...links.map(tile), addTile());
 }
@@ -183,7 +206,7 @@ function openEditor(link) {
     placeholder: "github.com",
     value: isEdit ? link.url : "",
   });
-  const error = h("p", { class: "search-hint", style: { position: "static", opacity: "1", color: "var(--accent)", textAlign: "left" } });
+  const error = h("p", { class: "search-hint", style: { position: "static", opacity: "1", color: "var(--danger)", textAlign: "left" } });
   error.hidden = true;
 
   const scrim = h("div", { class: "scrim" });
@@ -197,6 +220,7 @@ function openEditor(link) {
     scrim.remove();
     dialog.remove();
     document.removeEventListener("keydown", onKey, true);
+    syncInert();
     prevFocus && prevFocus.focus && prevFocus.focus();
   }
 
@@ -262,6 +286,7 @@ function openEditor(link) {
   scrim.addEventListener("click", close);
   document.addEventListener("keydown", onKey, true);
   overlays.append(scrim, dialog);
+  syncInert();
   (isEdit ? urlInput : labelInput).focus();
 }
 

@@ -41,6 +41,11 @@ function resize() {
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Re-arm a one-shot listener so a move to a different-density monitor
+  // (which fires no resize event) still triggers a crisp re-render.
+  window
+    .matchMedia(`(resolution: ${dpr}dppx)`)
+    .addEventListener?.("change", resize, { once: true });
   if (reducedMotion()) drawStatic();
 }
 

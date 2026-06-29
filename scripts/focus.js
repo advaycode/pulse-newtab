@@ -15,12 +15,16 @@ let totalMs = 25 * 60000;
 let remainingMs = totalMs;
 let endsAt = 0;
 let ticker = 0;
+let myToken = null; // identifies this tab's session so it credits exactly once
+
+const newToken = () =>
+  (crypto.randomUUID && crypto.randomUUID()) || "t" + Date.now() + Math.random().toString(36).slice(2);
 
 const todayStr = (d = new Date()) =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-function yesterdayStr() {
-  const d = new Date();
+function yesterdayStr(base = new Date()) {
+  const d = new Date(base);
   d.setDate(d.getDate() - 1);
   return todayStr(d);
 }
@@ -57,7 +61,10 @@ function setIcon(btn, id, label) {
 function renderIdleMeta() {
   const f = store.focus;
   const mins = Math.round((f.todaySeconds || 0) / 60);
-  const streak = f.streak || 0;
+  // A streak only counts if the last session was today or yesterday; otherwise
+  // it is already broken and should not be shown as if it were alive.
+  const alive = f.lastFocusDate === todayStr() || f.lastFocusDate === yesterdayStr();
+  const streak = alive ? f.streak || 0 : 0;
   const parts = [];
   parts.push(mins > 0 ? `${mins}m today` : "Focus session");
   if (streak > 0) parts.push(`${streak} day streak`);
@@ -107,7 +114,8 @@ function start() {
   remainingMs = totalMs;
   endsAt = Date.now() + remainingMs;
   state = "running";
-  runWrite({ endsAt, totalMs, startedAt: Date.now() });
+  myToken = newToken();
+  runWrite({ endsAt, totalMs, startedAt: Date.now(), id: myToken });
   setPulseRunning(true);
   loop(true);
   render();
@@ -116,7 +124,8 @@ function start() {
 function resume() {
   endsAt = Date.now() + remainingMs;
   state = "running";
-  runWrite({ endsAt, totalMs, startedAt: Date.now() });
+  if (!myToken) myToken = newToken();
+  runWrite({ endsAt, totalMs, startedAt: Date.now(), id: myToken });
   setPulseRunning(true);
   loop(true);
   render();
@@ -141,36 +150,46 @@ function reset() {
   render();
 }
 
-function creditSession(durationMs) {
+function creditSession(durationMs, when = new Date()) {
   const f = freshFocus();
-  const today = todayStr();
+  const day = todayStr(when);
   let streak = f.streak || 0;
-  if (f.lastFocusDate === today) {
-    /* already counted today */
-  } else if (f.lastFocusDate === yesterdayStr()) {
+  if (f.lastFocusDate === day) {
+    /* already counted that day */
+  } else if (f.lastFocusDate === yesterdayStr(when)) {
     streak += 1;
   } else {
     streak = 1;
   }
+  // Only add minutes to today's bucket if the session actually ended today.
+  const addSecs = day === todayStr() ? Math.round(durationMs / 1000) : 0;
   store.setFocus({
-    todaySeconds: (f.todaySeconds || 0) + Math.round(durationMs / 1000),
-    date: today,
+    todaySeconds: (f.todaySeconds || 0) + addSecs,
+    date: f.date,
     streak,
-    lastFocusDate: today,
+    lastFocusDate: day,
     totalSessions: (f.totalSessions || 0) + 1,
   });
 }
 
 function complete() {
   loop(false);
-  runWrite(null);
   state = "idle";
   setPulseRunning(false);
-  creditSession(totalMs);
-  chime();
+  // Claim the session before crediting so a second open tab cannot double-count.
+  const run = runRead();
+  const mine = !!run && run.id === myToken;
+  runWrite(null);
+  myToken = null;
   remainingMs = totalMs;
-  render();
-  toast(`Focus complete · ${store.focus.streak} day streak`, { iconId: "check" });
+  if (mine) {
+    creditSession(totalMs);
+    chime();
+    render();
+    toast(`Focus complete · ${store.focus.streak} day streak`, { iconId: "check" });
+  } else {
+    render();
+  }
 }
 
 function chime() {
@@ -222,6 +241,14 @@ export function initFocus() {
   store.on("focus", () => {
     if (state === "idle") renderIdleMeta();
   });
+  // Reflect a changed session length in the idle display right away.
+  store.on("settings", () => {
+    if (state === "idle") {
+      totalMs = (store.settings.focusMinutes || 25) * 60000;
+      remainingMs = totalMs;
+      render();
+    }
+  });
 
   freshFocus();
   totalMs = (store.settings.focusMinutes || 25) * 60000;
@@ -235,12 +262,15 @@ export function initFocus() {
       remainingMs = run.endsAt - Date.now();
       endsAt = run.endsAt;
       state = "running";
+      myToken = run.id || newToken(); // adopt the existing session id
       setPulseRunning(true);
       loop(true);
     } else {
-      // It finished while we were away — credit it once.
-      creditSession(run.totalMs || totalMs);
+      // It finished while we were away. Claim it, then credit once, bucketed by
+      // the real end time (not the reopen time).
+      const stamp = new Date(run.endsAt);
       runWrite(null);
+      creditSession(run.totalMs || totalMs, stamp);
       remainingMs = totalMs;
     }
   }

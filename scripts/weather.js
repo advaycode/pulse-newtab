@@ -170,13 +170,18 @@ async function load({ precise = false, force = false } = {}) {
       tempEl.textContent = "--°";
       whereEl.textContent = "Offline";
       chip.title = "Could not reach the weather service. Click to retry.";
+    } else {
+      // We are showing older cached data; mark it so it does not read as live.
+      chip.classList.add("is-stale");
+      const mins = cached && cached.at ? Math.round((Date.now() - cached.at) / 60000) : null;
+      chip.title = `${chip.title} · offline${mins != null ? `, updated ${mins}m ago` : ""}`;
     }
   }
 }
 
 function paint(data) {
   latest = data;
-  chip.classList.remove("is-loading");
+  chip.classList.remove("is-loading", "is-stale");
   const [label, iconId] = describe(data.code, data.isDay);
   iconUse.setAttribute("href", `#i-${iconId}`);
   tempEl.textContent = `${data.temp}°`;
@@ -189,10 +194,17 @@ function closePopover() {
     popover.remove();
     popover = null;
     document.removeEventListener("click", onOutside, true);
+    document.removeEventListener("keydown", onPopKey, true);
   }
 }
 function onOutside(e) {
   if (popover && !popover.contains(e.target) && !chip.contains(e.target)) closePopover();
+}
+function onPopKey(e) {
+  if (e.key === "Escape") {
+    closePopover();
+    chip.focus();
+  }
 }
 
 function openPopover() {
@@ -219,7 +231,10 @@ function openPopover() {
   popover.style.top = r.bottom + 10 + window.scrollY + "px";
   popover.style.right = window.innerWidth - r.right + "px";
   popover.style.left = "auto";
-  setTimeout(() => document.addEventListener("click", onOutside, true), 0);
+  setTimeout(() => {
+    document.addEventListener("click", onOutside, true);
+    document.addEventListener("keydown", onPopKey, true);
+  }, 0);
 }
 
 export function refreshWeather() {

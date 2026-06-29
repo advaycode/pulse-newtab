@@ -84,10 +84,21 @@ const state = {
   focus: { ...DEFAULT_FOCUS, ...read(KEYS.focus, {}) },
 };
 
+// Persisted/synced data is untrusted: enforce http(s) here too, not just in the
+// editor, so a poisoned localStorage value can never render a javascript:/data: href.
+function isHttpUrl(u) {
+  try {
+    const p = new URL(u).protocol;
+    return p === "http:" || p === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function sanitizeLinks(arr) {
   if (!Array.isArray(arr)) return structuredClone(DEFAULT_LINKS);
   return arr
-    .filter((l) => l && typeof l.url === "string")
+    .filter((l) => l && typeof l.url === "string" && isHttpUrl(l.url))
     .map((l) => ({
       id: String(l.id || ("k" + Math.random().toString(36).slice(2))),
       label: String(l.label || "").slice(0, 40),

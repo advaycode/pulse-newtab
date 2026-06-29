@@ -70,6 +70,8 @@
   --accent-ink: #1a0f0e; /* text that sits on top of --accent */
   --accent-soft: rgba(255, 107, 97, 0.14);
   --accent-glow: rgba(255, 107, 97, 0.26);
+  --accent-glow-0: rgba(255, 107, 97, 0); /* accent at 0 alpha, for ring fades */
+  --danger: var(--accent); /* destructive text/buttons; pinned in light below */
 }
 
 /* ---- Dark (default) ---------------------------------------- */
@@ -134,4 +136,6 @@
   --accent: #e0544b;
   --accent-bright: #ff6b61;
   --accent-deep: #c2433b;
+  /* Pinned deeper red so destructive text passes AA on the light surface. */
+  --danger: #b23a32;
 }

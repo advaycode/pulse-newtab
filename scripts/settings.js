@@ -1,9 +1,10 @@
 // settings.js — the preferences drawer. Also the single owner of theme + accent
 // application: whenever settings change (here or from the palette), it repaints.
 
-import { $, h, icon, debounce } from "./util.js";
+import { $, h, icon, debounce, syncInert } from "./util.js";
 import { store, ACCENTS, ENGINES } from "./store.js";
 import { toast } from "./toast.js";
+import { resetFocus } from "./focus.js";
 
 let drawer, scrim;
 const REPO_URL = "https://github.com/advaycode/pulse-newtab";
@@ -139,6 +140,7 @@ function build() {
       return;
     }
     store.resetAll();
+    resetFocus(); // stop any running session so it can't re-credit after reset
     close();
     toast("Reset to defaults");
   });
@@ -241,6 +243,7 @@ export function openSettings() {
   document.addEventListener("keydown", onKey, true);
   $("#overlays").append(scrim, drawer);
   drawer.querySelector("input, button, select")?.focus();
+  syncInert();
 }
 
 function close() {
@@ -248,6 +251,7 @@ function close() {
   scrim?.remove();
   drawer?.remove();
   scrim = drawer = null;
+  syncInert();
   prevFocus?.focus?.();
 }
 
