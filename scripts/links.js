@@ -27,21 +27,18 @@ function letterFor(link) {
 }
 
 function faviconNode(link) {
+  // Letter first; swap in the real favicon only once it has decoded.
   const wrap = h("span", { class: "link-favicon" }, letterFor(link));
   const src = faviconURL(link.url);
   if (src) {
     const img = new Image();
     img.alt = "";
-    img.loading = "lazy";
     img.decoding = "async";
-    img.src = src;
     img.addEventListener("load", () => {
-      if (img.naturalWidth > 1) {
-        wrap.textContent = "";
-        wrap.append(img);
-      }
+      if (img.naturalWidth > 1) wrap.replaceChildren(img);
     });
-    // On error we simply keep the letter.
+    // On error we simply keep the letter fallback.
+    img.src = src;
   }
   return wrap;
 }

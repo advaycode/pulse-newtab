@@ -964,6 +964,7 @@ input {
   .links-grid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
   .pulse-wrap { height: 48px; }
   .topbar .kbd-hint { display: none; }
+  .search-hint { display: none; }
 }
 
 @media (max-width: 380px) {
